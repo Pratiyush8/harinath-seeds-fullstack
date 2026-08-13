@@ -29,15 +29,9 @@ app.use(express.json());
 
 app.get("/api/health", (req, res) => res.json({ ok: true, service: "harinath-seeds-api" }));
 
-// Friendly landing page — this deployment is an API-only backend; the storefront lives elsewhere.
-app.get("/", (req, res) => {
-  res.json({
-    service: "harinath-seeds-api",
-    message: "This is the Harinath Seeds backend API. There's no UI here — the storefront runs separately.",
-    health: "/api/health",
-    sampleEndpoints: ["/api/products", "/api/categories", "/api/stats"]
-  });
-});
+// This deployment is an API-only backend — send browsers straight to the live storefront.
+const STOREFRONT_URL = process.env.STOREFRONT_URL || "https://harinath-seeds-frontend.vercel.app";
+app.get("/", (req, res) => res.redirect(302, STOREFRONT_URL));
 
 app.use("/api/auth", authRouter);
 app.use("/api/products", productsRouter);
