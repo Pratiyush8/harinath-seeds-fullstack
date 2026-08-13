@@ -5,9 +5,9 @@ import { nanoid } from "nanoid";
 import "dotenv/config";
 import db from "../db.js";
 import { JWT_SECRET, requireCustomer } from "../middleware/auth.js";
+import { logActivity } from "../utils/activity.js";
 
 const router = Router();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "harinath@admin123";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[0-9]{10}$/;
@@ -21,14 +21,37 @@ function issueCustomerToken(row) {
   return { token, user: customerToJSON(row) };
 }
 
-// Admin login — single shared password
-router.post("/login", (req, res) => {
-  const { password } = req.body || {};
-  if (!password || password !== ADMIN_PASSWORD) {
-    return res.status(401).json({ error: "Incorrect admin password." });
+function adminToJSON(row) {
+  return { id: row.id, name: row.name, email: row.email, role: row.role };
+}
+
+// Admin login — email + password against the admins table. The caller picks
+// which portal they're signing into ("super_admin" or "staff_admin"); if the
+// account's actual role doesn't match, we reject with a clear message instead
+// of silently logging them into the wrong portal.
+router.post("/admin-login", (req, res) => {
+  const { email, password, role } = req.body || {};
+  if (!email || !password) return res.status(400).json({ error: "Please enter your email and password." });
+  if (role && !["super_admin", "staff_admin"].includes(role)) {
+    return res.status(400).json({ error: "Select Super Admin or Staff Admin to log in." });
   }
-  const token = jwt.sign({ role: "admin" }, JWT_SECRET, { expiresIn: "12h" });
-  res.json({ token, expiresIn: "12h" });
+
+  const row = db.prepare("SELECT * FROM admins WHERE email = ?").get(email.trim().toLowerCase());
+  if (!row || !bcrypt.compareSync(password, row.password_hash)) {
+    return res.status(401).json({ error: "Incorrect email or password." });
+  }
+  if (!row.active) {
+    return res.status(401).json({ error: "This admin account has been deactivated. Contact your Super Admin." });
+  }
+  if (role && row.role !== role) {
+    const actual = row.role === "super_admin" ? "Super Admin" : "Staff Admin";
+    return res.status(403).json({ error: `This account is registered as ${actual}. Please switch tabs and log in there.` });
+  }
+
+  const payload = { role: "admin", adminRole: row.role, id: row.id, name: row.name, email: row.email };
+  const token = jwt.sign(payload, JWT_SECRET, { expiresIn: "12h" });
+  logActivity(payload, "admin.login", "admin", row.id);
+  res.json({ token, expiresIn: "12h", user: adminToJSON(row) });
 });
 
 // Customer registration

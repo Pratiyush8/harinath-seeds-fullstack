@@ -5,7 +5,7 @@ import { fileURLToPath } from "url";
 import fs from "fs";
 import "dotenv/config";
 
-import { initSchema } from "./db.js";
+import { initSchema, ensureBootstrapAdmin } from "./db.js";
 import productsRouter from "./routes/products.js";
 import categoriesRouter from "./routes/categories.js";
 import ordersRouter from "./routes/orders.js";
@@ -13,12 +13,16 @@ import authRouter from "./routes/auth.js";
 import statsRouter from "./routes/stats.js";
 import customersRouter from "./routes/customers.js";
 import offersRouter from "./routes/offers.js";
-import { requireAdmin } from "./middleware/auth.js";
+import adminsRouter from "./routes/admins.js";
+import activityRouter from "./routes/activity.js";
+import recycleBinRouter from "./routes/recycleBin.js";
+import { requireSuperAdmin } from "./middleware/auth.js";
 import { UPLOADS_DIR } from "./middleware/upload.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 initSchema();
+ensureBootstrapAdmin();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -43,10 +47,13 @@ app.use("/api/orders", ordersRouter);
 app.use("/api/stats", statsRouter);
 app.use("/api/customers", customersRouter);
 app.use("/api/offers", offersRouter);
+app.use("/api/admin/accounts", adminsRouter);
+app.use("/api/admin/activity", activityRouter);
+app.use("/api/admin/recycle-bin", recycleBinRouter);
 
-// Admin-only: download the raw SQLite database file for local inspection
+// Super Admin-only: download the raw SQLite database file for local inspection
 // (e.g. in DB Browser for SQLite). Temporary convenience for testing.
-app.get("/api/admin/db-export", requireAdmin, (req, res) => {
+app.get("/api/admin/db-export", requireSuperAdmin, (req, res) => {
   const dbPath = path.resolve(process.env.DB_PATH || "./harinath.db");
   if (!fs.existsSync(dbPath)) return res.status(404).json({ error: "Database file not found." });
   res.download(dbPath, "harinath.db");

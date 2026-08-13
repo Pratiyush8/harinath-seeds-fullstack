@@ -46,7 +46,7 @@ export const api = {
   getCategories: () => request("/categories"),
   createOrder: (payload, token) => request("/orders", { method: "POST", body: payload, token }),
   trackOrder: (id, phone) => request(`/orders/${id}?phone=${encodeURIComponent(phone)}`),
-  adminLogin: (password) => request("/auth/login", { method: "POST", body: { password } }),
+  adminLogin: (email, password, role) => request("/auth/admin-login", { method: "POST", body: { email, password, role } }),
 
   // Customer
   register: (payload) => request("/auth/register", { method: "POST", body: payload }),
@@ -75,7 +75,20 @@ export const api = {
   getOffers: (token) => request("/offers", { token }),
   createOffer: (payload, token) => request("/offers", { method: "POST", body: payload, token }),
   updateOffer: (id, payload, token) => request(`/offers/${id}`, { method: "PATCH", body: payload, token }),
-  deleteOffer: (id, token) => request(`/offers/${id}`, { method: "DELETE", token })
+  deleteOffer: (id, token) => request(`/offers/${id}`, { method: "DELETE", token }),
+
+  // Admin — accounts (Super Admin only)
+  getAdminAccounts: (token) => request("/admin/accounts", { token }),
+  createAdminAccount: (payload, token) => request("/admin/accounts", { method: "POST", body: payload, token }),
+  setAdminAccountStatus: (id, active, token) => request(`/admin/accounts/${id}/status`, { method: "PATCH", body: { active }, token }),
+
+  // Admin — activity history (scoped server-side by role)
+  getActivityLog: (token) => request("/admin/activity", { token }),
+
+  // Admin — recycle bin (scoped server-side by role)
+  getRecycleBin: (token) => request("/admin/recycle-bin", { token }),
+  restoreFromBin: (type, id, token) => request(`/admin/recycle-bin/${type}/${encodeURIComponent(id)}/restore`, { method: "POST", token }),
+  purgeFromBin: (type, id, token) => request(`/admin/recycle-bin/${type}/${encodeURIComponent(id)}`, { method: "DELETE", token })
 };
 
 export const INDIA_STATES = ["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Andaman and Nicobar Islands","Chandigarh","Dadra and Nagar Haveli and Daman and Diu","Delhi","Jammu and Kashmir","Ladakh","Lakshadweep","Puducherry"];

@@ -5,6 +5,7 @@ import db from "../db.js";
 import { requireAdmin } from "../middleware/auth.js";
 import { productRowToJSON } from "../utils/helpers.js";
 import { uploadProductImage, UPLOADS_DIR } from "../middleware/upload.js";
+import { logActivity } from "../utils/activity.js";
 
 const router = Router();
 
@@ -16,7 +17,7 @@ function deleteImageFile(imageUrl) {
 
 router.get("/", (req, res) => {
   const { q, category, sort } = req.query;
-  let sql = "SELECT * FROM products WHERE 1=1";
+  let sql = "SELECT * FROM products WHERE deleted_at IS NULL";
   const params = [];
 
   if (category && category !== "All") {
@@ -39,7 +40,7 @@ router.get("/", (req, res) => {
 });
 
 router.get("/:id", (req, res) => {
-  const row = db.prepare("SELECT * FROM products WHERE id = ?").get(req.params.id);
+  const row = db.prepare("SELECT * FROM products WHERE id = ? AND deleted_at IS NULL").get(req.params.id);
   if (!row) return res.status(404).json({ error: "Product not found." });
   res.json(productRowToJSON(row));
 });
@@ -52,7 +53,7 @@ router.post("/", requireAdmin, (req, res) => {
     if (!b.name || !b.variety || !b.category || b.price == null || b.stock == null) {
       return res.status(400).json({ error: "name, variety, category, price and stock are required." });
     }
-    const catExists = db.prepare("SELECT 1 FROM categories WHERE name = ?").get(b.category);
+    const catExists = db.prepare("SELECT 1 FROM categories WHERE name = ? AND deleted_at IS NULL").get(b.category);
     if (!catExists) return res.status(400).json({ error: "Unknown category." });
 
     const id = "HS" + (1000 + db.prepare("SELECT COUNT(*) AS c FROM products").get().c + Math.floor(Math.random() * 900));
@@ -77,6 +78,7 @@ router.post("/", requireAdmin, (req, res) => {
       VALUES (@id, @name, @category, @variety, @pack_qty, @pack_unit, @price, @stock, @sowing_season, @germination, @description, @badge, @image_url, @created_at)
     `).run(row);
 
+    logActivity(req.admin, "product.create", "product", id, { name: row.name });
     res.status(201).json(productRowToJSON(row));
   });
 });
@@ -85,11 +87,18 @@ router.put("/:id", requireAdmin, (req, res) => {
   uploadProductImage(req, res, (uploadErr) => {
     if (uploadErr) return res.status(400).json({ error: uploadErr.message || "Could not upload image." });
 
-    const existing = db.prepare("SELECT * FROM products WHERE id = ?").get(req.params.id);
+    const existing = db.prepare("SELECT * FROM products WHERE id = ? AND deleted_at IS NULL").get(req.params.id);
     if (!existing) return res.status(404).json({ error: "Product not found." });
     const b = req.body || {};
+
+    // Price changes are a Super Admin-only decision — Staff Admins manage the
+    // rest of the catalogue (stock, descriptions, images, etc.) freely.
+    if (b.price != null && b.price !== "" && req.admin.adminRole !== "super_admin") {
+      return res.status(403).json({ error: "Only a Super Admin can change prices." });
+    }
+
     if (b.category) {
-      const catExists = db.prepare("SELECT 1 FROM categories WHERE name = ?").get(b.category);
+      const catExists = db.prepare("SELECT 1 FROM categories WHERE name = ? AND deleted_at IS NULL").get(b.category);
       if (!catExists) return res.status(400).json({ error: "Unknown category." });
     }
 
@@ -124,16 +133,18 @@ router.put("/:id", requireAdmin, (req, res) => {
       WHERE id=@id
     `).run(merged);
 
+    logActivity(req.admin, "product.update", "product", existing.id, { name: merged.name });
     const updated = db.prepare("SELECT * FROM products WHERE id = ?").get(req.params.id);
     res.json(productRowToJSON(updated));
   });
 });
 
+// Soft delete — moves the product to the Recycle Bin instead of erasing it.
 router.delete("/:id", requireAdmin, (req, res) => {
-  const existing = db.prepare("SELECT * FROM products WHERE id = ?").get(req.params.id);
-  const result = db.prepare("DELETE FROM products WHERE id = ?").run(req.params.id);
-  if (result.changes === 0) return res.status(404).json({ error: "Product not found." });
-  if (existing) deleteImageFile(existing.image_url);
+  const existing = db.prepare("SELECT * FROM products WHERE id = ? AND deleted_at IS NULL").get(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Product not found." });
+  db.prepare("UPDATE products SET deleted_at = ?, deleted_by = ? WHERE id = ?").run(Date.now(), req.admin.id, req.params.id);
+  logActivity(req.admin, "product.delete", "product", existing.id, { name: existing.name });
   res.json({ deleted: true });
 });
 

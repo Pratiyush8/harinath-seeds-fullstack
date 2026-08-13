@@ -2,13 +2,24 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { useCart } from "../context/CartContext.jsx";
+import { useCustomerAuth } from "../context/CustomerAuthContext.jsx";
 import { api, rupee, calcShipping, catIcon, imageSrc } from "../api/client.js";
 import { overlayVariants, drawerVariants } from "../motion/variants.js";
 
 export default function CartDrawer({ categories }) {
   const { cart, isOpen, setIsOpen, changeQty } = useCart();
+  const { isCustomer } = useCustomerAuth();
   const [products, setProducts] = useState({});
   const navigate = useNavigate();
+
+  function goToCheckout() {
+    setIsOpen(false);
+    if (!isCustomer) {
+      navigate("/login", { state: { from: "/checkout" } });
+    } else {
+      navigate("/checkout");
+    }
+  }
 
   useEffect(() => {
     const missing = cart.filter(c => !products[c.productId]).map(c => c.productId);
@@ -103,11 +114,13 @@ export default function CartDrawer({ categories }) {
                   style={{ width: "100%", marginTop: 14 }}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
-                  onClick={() => { setIsOpen(false); navigate("/checkout"); }}
+                  onClick={goToCheckout}
                 >
                   Proceed to Checkout →
                 </motion.button>
-                <p className="small-note" style={{ textAlign: "center" }}>Delivering all over India · COD available</p>
+                <p className="small-note" style={{ textAlign: "center" }}>
+                  {isCustomer ? "Delivering all over India · COD available" : "Log in required to place an order"}
+                </p>
               </div>
             )}
           </motion.aside>

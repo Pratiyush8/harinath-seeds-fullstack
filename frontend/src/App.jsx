@@ -30,6 +30,9 @@ import AdminInventory from "./pages/AdminInventory.jsx";
 import AdminReports from "./pages/AdminReports.jsx";
 import AdminSales from "./pages/AdminSales.jsx";
 import AdminOffers from "./pages/AdminOffers.jsx";
+import AdminAccounts from "./pages/AdminAccounts.jsx";
+import AdminActivity from "./pages/AdminActivity.jsx";
+import AdminRecycleBin from "./pages/AdminRecycleBin.jsx";
 
 export default function App() {
   const location = useLocation();
@@ -51,7 +54,14 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/shop" element={<Shop />} />
             <Route path="/product/:id" element={<ProductDetail />} />
-            <Route path="/checkout" element={<Checkout />} />
+            <Route
+              path="/checkout"
+              element={
+                <CustomerProtectedRoute>
+                  <Checkout />
+                </CustomerProtectedRoute>
+              }
+            />
             <Route path="/order-success/:id" element={<OrderSuccess />} />
             <Route path="/track" element={<TrackOrder />} />
             <Route path="/login" element={<CustomerLogin />} />
@@ -76,15 +86,60 @@ export default function App() {
             >
               <Route index element={<AdminDashboard />} />
               <Route path="products" element={<AdminProducts />} />
-              <Route path="pricing" element={<AdminPricing />} />
+              <Route
+                path="pricing"
+                element={
+                  <ProtectedRoute requireSuper>
+                    <AdminPricing />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="customers" element={<AdminCustomers />} />
-              <Route path="categories" element={<AdminCategories />} />
+              <Route
+                path="categories"
+                element={
+                  <ProtectedRoute requireSuper>
+                    <AdminCategories />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="stock" element={<AdminStock />} />
               <Route path="inventory" element={<AdminInventory />} />
-              <Route path="reports" element={<AdminReports />} />
+              <Route
+                path="reports"
+                element={
+                  <ProtectedRoute requireSuper>
+                    <AdminReports />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="orders" element={<AdminOrders />} />
-              <Route path="sales" element={<AdminSales />} />
-              <Route path="offers" element={<AdminOffers />} />
+              <Route
+                path="sales"
+                element={
+                  <ProtectedRoute requireSuper>
+                    <AdminSales />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="offers"
+                element={
+                  <ProtectedRoute requireSuper>
+                    <AdminOffers />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="accounts"
+                element={
+                  <ProtectedRoute requireSuper>
+                    <AdminAccounts />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="activity" element={<AdminActivity />} />
+              <Route path="recycle-bin" element={<AdminRecycleBin />} />
             </Route>
           </Routes>
         </motion.div>

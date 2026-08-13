@@ -1,44 +1,62 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
+import { useAuth } from "../context/AuthContext.jsx";
 
-const GROUPS = [
-  {
-    label: null,
-    links: [{ to: "/admin", end: true, label: "📊 Dashboard" }]
-  },
-  {
-    label: "Products",
-    links: [
-      { to: "/admin/products", end: false, label: "🌾 Products" },
-      { to: "/admin/pricing", end: false, label: "💰 Pricing" },
-      { to: "/admin/customers", end: false, label: "👥 Customers" },
-      { to: "/admin/categories", end: false, label: "🏷️ Categories" }
-    ]
-  },
-  {
-    label: "Stock",
-    links: [
-      { to: "/admin/stock", end: false, label: "📦 Stock" },
-      { to: "/admin/inventory", end: false, label: "🗃️ Inventory" },
-      { to: "/admin/reports", end: false, label: "📈 Reports" }
-    ]
-  },
-  {
-    label: "Orders",
-    links: [
-      { to: "/admin/orders", end: false, label: "🧾 Orders" },
-      { to: "/admin/sales", end: false, label: "💹 Sales" },
-      { to: "/admin/offers", end: false, label: "🎁 Offers" }
-    ]
-  }
-];
+function buildGroups(isSuperAdmin) {
+  return [
+    {
+      label: null,
+      links: [{ to: "/admin", end: true, label: "📊 Dashboard" }]
+    },
+    {
+      label: "Products",
+      links: [
+        { to: "/admin/products", end: false, label: "🌾 Products" },
+        ...(isSuperAdmin ? [{ to: "/admin/pricing", end: false, label: "💰 Pricing" }] : []),
+        { to: "/admin/customers", end: false, label: "👥 Customers" },
+        ...(isSuperAdmin ? [{ to: "/admin/categories", end: false, label: "🏷️ Categories" }] : [])
+      ]
+    },
+    {
+      label: "Stock",
+      links: [
+        { to: "/admin/stock", end: false, label: "📦 Stock" },
+        { to: "/admin/inventory", end: false, label: "🗃️ Inventory" },
+        ...(isSuperAdmin ? [{ to: "/admin/reports", end: false, label: "📈 Reports" }] : [])
+      ]
+    },
+    {
+      label: "Orders",
+      links: [
+        { to: "/admin/orders", end: false, label: "🧾 Orders" },
+        ...(isSuperAdmin ? [{ to: "/admin/sales", end: false, label: "💹 Sales" }] : []),
+        ...(isSuperAdmin ? [{ to: "/admin/offers", end: false, label: "🎁 Offers" }] : [])
+      ]
+    },
+    {
+      label: "Admin",
+      links: [
+        ...(isSuperAdmin ? [{ to: "/admin/accounts", end: false, label: "👤 Accounts" }] : []),
+        { to: "/admin/activity", end: false, label: "🕒 Activity" },
+        { to: "/admin/recycle-bin", end: false, label: "🗑️ Recycle Bin" }
+      ]
+    }
+  ];
+}
 
 export default function AdminLayout() {
   const location = useLocation();
+  const { isSuperAdmin, admin } = useAuth();
+  const GROUPS = buildGroups(isSuperAdmin);
 
   return (
     <div className="admin-shell">
       <aside className="admin-side">
+        {admin && (
+          <div className="nav-group-label" style={{ marginBottom: 4 }}>
+            {admin.name} · {isSuperAdmin ? "Super Admin" : "Staff Admin"}
+          </div>
+        )}
         {GROUPS.map((group, gi) => (
           <div className="nav-group" key={group.label || `top-${gi}`}>
             {group.label && <div className="nav-group-label">{group.label}</div>}

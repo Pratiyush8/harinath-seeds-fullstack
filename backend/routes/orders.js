@@ -1,16 +1,16 @@
 import { Router } from "express";
 import db from "../db.js";
-import { requireAdmin, optionalAdmin, requireCustomer, optionalCustomer } from "../middleware/auth.js";
+import { requireAdmin, optionalAdmin, requireCustomer } from "../middleware/auth.js";
 import { orderRowToJSON, calcShipping, calcCOD, genOrderId, ORDER_STAGES } from "../utils/helpers.js";
+import { logActivity } from "../utils/activity.js";
 
 const router = Router();
 
 const PHONE_RE = /^[0-9]{10}$/;
 const PINCODE_RE = /^[0-9]{6}$/;
 
-// Create a new order (public, or linked to the logged-in customer if a token is sent) —
-// validates stock and decrements it atomically
-router.post("/", optionalCustomer, (req, res) => {
+// Create a new order — a customer must be logged in to buy.
+router.post("/", requireCustomer, (req, res) => {
   const b = req.body || {};
   const c = b.customer || {};
   const items = Array.isArray(b.items) ? b.items : [];
@@ -53,7 +53,7 @@ router.post("/", optionalCustomer, (req, res) => {
           @shipping, @cod_fee, @total, @payment_method, @payment_status, @status)
       `).run({
         id: orderId, date: Date.now(),
-        customer_id: req.customer ? req.customer.id : null,
+        customer_id: req.customer.id,
         name: c.name.trim(), phone: c.phone.trim(), email: (c.email || "").trim(),
         address: c.address.trim(), city: c.city.trim(), state: c.state, pincode: c.pincode.trim(),
         subtotal, shipping, cod_fee: codFee, total,
@@ -134,6 +134,7 @@ router.patch("/:id/status", requireAdmin, (req, res) => {
   }
   const result = db.prepare("UPDATE orders SET status = ? WHERE id = ?").run(status, req.params.id);
   if (result.changes === 0) return res.status(404).json({ error: "Order not found." });
+  logActivity(req.admin, "order.status_update", "order", req.params.id, { status });
   const row = db.prepare("SELECT * FROM orders WHERE id = ?").get(req.params.id);
   const items = db.prepare("SELECT * FROM order_items WHERE order_id = ?").all(row.id);
   res.json(orderRowToJSON(row, items));

@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { nanoid } from "nanoid";
 import db from "../db.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireSuperAdmin } from "../middleware/auth.js";
+import { logActivity } from "../utils/activity.js";
 
 const router = Router();
 
@@ -18,17 +19,17 @@ function offerToJSON(row) {
 
 // Public — active offers only, e.g. to show a promo strip on the storefront
 router.get("/active", (req, res) => {
-  const rows = db.prepare("SELECT * FROM offers WHERE active = 1 ORDER BY created_at DESC").all();
+  const rows = db.prepare("SELECT * FROM offers WHERE active = 1 AND deleted_at IS NULL ORDER BY created_at DESC").all();
   res.json(rows.map(offerToJSON));
 });
 
-// Admin — full list
-router.get("/", requireAdmin, (req, res) => {
-  const rows = db.prepare("SELECT * FROM offers ORDER BY created_at DESC").all();
+// Admin — full list. Offers are a Super Admin-only decision (pricing/promo strategy).
+router.get("/", requireSuperAdmin, (req, res) => {
+  const rows = db.prepare("SELECT * FROM offers WHERE deleted_at IS NULL ORDER BY created_at DESC").all();
   res.json(rows.map(offerToJSON));
 });
 
-router.post("/", requireAdmin, (req, res) => {
+router.post("/", requireSuperAdmin, (req, res) => {
   const { code, title, discountPercent } = req.body || {};
   if (!code || !code.trim()) return res.status(400).json({ error: "Offer code is required." });
   if (!title || !title.trim()) return res.status(400).json({ error: "Offer title is required." });
@@ -36,7 +37,7 @@ router.post("/", requireAdmin, (req, res) => {
   if (!Number.isFinite(pct) || pct <= 0 || pct > 90) return res.status(400).json({ error: "Discount must be between 1 and 90 percent." });
 
   const normalizedCode = code.trim().toUpperCase();
-  const exists = db.prepare("SELECT 1 FROM offers WHERE code = ?").get(normalizedCode);
+  const exists = db.prepare("SELECT 1 FROM offers WHERE code = ? AND deleted_at IS NULL").get(normalizedCode);
   if (exists) return res.status(409).json({ error: "An offer with this code already exists." });
 
   const row = {
@@ -51,11 +52,12 @@ router.post("/", requireAdmin, (req, res) => {
     INSERT INTO offers (id, code, title, discount_percent, active, created_at)
     VALUES (@id, @code, @title, @discount_percent, @active, @created_at)
   `).run(row);
+  logActivity(req.admin, "offer.create", "offer", row.id, { code: row.code });
   res.status(201).json(offerToJSON(row));
 });
 
-router.patch("/:id", requireAdmin, (req, res) => {
-  const existing = db.prepare("SELECT * FROM offers WHERE id = ?").get(req.params.id);
+router.patch("/:id", requireSuperAdmin, (req, res) => {
+  const existing = db.prepare("SELECT * FROM offers WHERE id = ? AND deleted_at IS NULL").get(req.params.id);
   if (!existing) return res.status(404).json({ error: "Offer not found." });
   const b = req.body || {};
   const merged = {
@@ -68,12 +70,16 @@ router.patch("/:id", requireAdmin, (req, res) => {
   db.prepare(`
     UPDATE offers SET title = @title, discount_percent = @discount_percent, active = @active WHERE id = @id
   `).run(merged);
+  logActivity(req.admin, "offer.update", "offer", existing.id, { code: existing.code });
   res.json(offerToJSON(db.prepare("SELECT * FROM offers WHERE id = ?").get(req.params.id)));
 });
 
-router.delete("/:id", requireAdmin, (req, res) => {
-  const result = db.prepare("DELETE FROM offers WHERE id = ?").run(req.params.id);
-  if (result.changes === 0) return res.status(404).json({ error: "Offer not found." });
+// Soft delete — moves the offer to the Recycle Bin instead of erasing it.
+router.delete("/:id", requireSuperAdmin, (req, res) => {
+  const existing = db.prepare("SELECT * FROM offers WHERE id = ? AND deleted_at IS NULL").get(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Offer not found." });
+  db.prepare("UPDATE offers SET deleted_at = ?, deleted_by = ? WHERE id = ?").run(Date.now(), req.admin.id, req.params.id);
+  logActivity(req.admin, "offer.delete", "offer", existing.id, { code: existing.code });
   res.json({ deleted: true });
 });
 

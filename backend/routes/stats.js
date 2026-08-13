@@ -1,12 +1,12 @@
 import { Router } from "express";
 import db from "../db.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireAdmin, requireSuperAdmin } from "../middleware/auth.js";
 import { ORDER_STAGES } from "../utils/helpers.js";
 
 const router = Router();
 
 router.get("/", requireAdmin, (req, res) => {
-  const products = db.prepare("SELECT price, stock FROM products").all();
+  const products = db.prepare("SELECT price, stock FROM products WHERE deleted_at IS NULL").all();
   const totalProducts = products.length;
   const lowStockCount = products.filter(p => p.stock > 0 && p.stock <= 5).length;
   const outOfStockCount = products.filter(p => p.stock <= 0).length;
@@ -21,7 +21,7 @@ router.get("/", requireAdmin, (req, res) => {
   orders.forEach(o => { byStatus[o.status] = (byStatus[o.status] || 0) + 1; });
 
   const recentOrders = db.prepare("SELECT id, date, customer_name, customer_state, total, status FROM orders ORDER BY date DESC LIMIT 6").all();
-  const lowStockList = db.prepare("SELECT id, name, variety, category, stock FROM products WHERE stock <= 5 ORDER BY stock ASC LIMIT 12").all();
+  const lowStockList = db.prepare("SELECT id, name, variety, category, stock FROM products WHERE stock <= 5 AND deleted_at IS NULL ORDER BY stock ASC LIMIT 12").all();
 
   res.json({
     totalProducts, lowStockCount, outOfStockCount, stockValue,
@@ -34,8 +34,8 @@ router.get("/", requireAdmin, (req, res) => {
   });
 });
 
-// Sales report — revenue trend, top products, revenue by category. Admin only.
-router.get("/sales", requireAdmin, (req, res) => {
+// Sales report — revenue trend, top products, revenue by category. Super Admin only.
+router.get("/sales", requireSuperAdmin, (req, res) => {
   const orders = db.prepare("SELECT total FROM orders").all();
   const totalRevenue = orders.reduce((s, o) => s + o.total, 0);
   const totalOrders = orders.length;

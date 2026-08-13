@@ -1,4 +1,6 @@
 import Database from "better-sqlite3";
+import bcrypt from "bcryptjs";
+import { nanoid } from "nanoid";
 import "dotenv/config";
 
 const dbPath = process.env.DB_PATH || "./harinath.db";
@@ -79,6 +81,29 @@ export function initSchema() {
       active INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS admins (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('super_admin','staff_admin')),
+      created_by TEXT REFERENCES admins(id),
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS activity_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      admin_id TEXT NOT NULL,
+      admin_name TEXT NOT NULL,
+      admin_role TEXT NOT NULL,
+      action TEXT NOT NULL,
+      target_type TEXT,
+      target_id TEXT,
+      details TEXT,
+      created_at INTEGER NOT NULL
+    );
   `);
 
   // Migration: existing DBs created before customer accounts existed
@@ -94,6 +119,41 @@ export function initSchema() {
   if (!productCols.includes("image_url")) {
     db.exec("ALTER TABLE products ADD COLUMN image_url TEXT DEFAULT ''");
   }
+
+  // Migration: recycle-bin support (soft delete) on products, categories, offers.
+  for (const table of ["products", "categories", "offers"]) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
+    if (!cols.includes("deleted_at")) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN deleted_at INTEGER`);
+    }
+    if (!cols.includes("deleted_by")) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN deleted_by TEXT`);
+    }
+  }
+}
+
+// Ensure at least one Super Admin account exists. On a fresh install, or a DB
+// upgraded from the old single-shared-password admin login, this seeds one
+// Super Admin from ADMIN_EMAIL/ADMIN_PASSWORD so the existing password keeps
+// working — just paired with an email now.
+export function ensureBootstrapAdmin() {
+  const count = db.prepare("SELECT COUNT(*) AS c FROM admins").get().c;
+  if (count > 0) return;
+
+  const email = (process.env.ADMIN_EMAIL || "admin@harinathseeds.com").trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || "harinath@admin123";
+  db.prepare(`
+    INSERT INTO admins (id, name, email, password_hash, role, created_by, active, created_at)
+    VALUES (@id, @name, @email, @password_hash, @role, NULL, 1, @created_at)
+  `).run({
+    id: "ADM" + nanoid(10),
+    name: "Super Admin",
+    email,
+    password_hash: bcrypt.hashSync(password, 10),
+    role: "super_admin",
+    created_at: Date.now()
+  });
+  console.log(`🔑 Bootstrap Super Admin created — log in with email "${email}" and your ADMIN_PASSWORD.`);
 }
 
 export default db;
