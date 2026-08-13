@@ -13,6 +13,7 @@ import authRouter from "./routes/auth.js";
 import statsRouter from "./routes/stats.js";
 import customersRouter from "./routes/customers.js";
 import offersRouter from "./routes/offers.js";
+import { requireAdmin } from "./middleware/auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -40,6 +41,14 @@ app.use("/api/orders", ordersRouter);
 app.use("/api/stats", statsRouter);
 app.use("/api/customers", customersRouter);
 app.use("/api/offers", offersRouter);
+
+// Admin-only: download the raw SQLite database file for local inspection
+// (e.g. in DB Browser for SQLite). Temporary convenience for testing.
+app.get("/api/admin/db-export", requireAdmin, (req, res) => {
+  const dbPath = path.resolve(process.env.DB_PATH || "./harinath.db");
+  if (!fs.existsSync(dbPath)) return res.status(404).json({ error: "Database file not found." });
+  res.download(dbPath, "harinath.db");
+});
 
 // Optional: serve the built React frontend in production
 // (run `npm run build` in /frontend first, which outputs to /frontend/dist)
