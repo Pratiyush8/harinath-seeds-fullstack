@@ -36,9 +36,17 @@ app.use("/uploads", express.static(UPLOADS_DIR));
 
 app.get("/api/health", (req, res) => res.json({ ok: true, service: "harinath-seeds-api" }));
 
-// This deployment is an API-only backend — send browsers straight to the live storefront.
-const STOREFRONT_URL = process.env.STOREFRONT_URL || "https://harinath-seeds-frontend.vercel.app";
-app.get("/", (req, res) => res.redirect(302, STOREFRONT_URL));
+// Single-platform deploy: if the frontend has been built into frontend/dist,
+// this same process serves it directly at "/" — no separate frontend host
+// needed. Only fall back to redirecting browsers to a separately hosted
+// storefront when running as a standalone API (no dist folder present).
+const frontendDist = path.join(__dirname, "..", "frontend", "dist");
+const hasBuiltFrontend = fs.existsSync(frontendDist);
+
+if (!hasBuiltFrontend) {
+  const STOREFRONT_URL = process.env.STOREFRONT_URL || "https://harinath-seeds-frontend.vercel.app";
+  app.get("/", (req, res) => res.redirect(302, STOREFRONT_URL));
+}
 
 app.use("/api/auth", authRouter);
 app.use("/api/products", productsRouter);
@@ -59,10 +67,9 @@ app.get("/api/admin/db-export", requireSuperAdmin, (req, res) => {
   res.download(dbPath, "harinath.db");
 });
 
-// Optional: serve the built React frontend in production
-// (run `npm run build` in /frontend first, which outputs to /frontend/dist)
-const frontendDist = path.join(__dirname, "..", "frontend", "dist");
-if (fs.existsSync(frontendDist)) {
+// Serve the built React frontend (run `npm run build` in /frontend first,
+// which outputs to /frontend/dist) — same process, same port as the API.
+if (hasBuiltFrontend) {
   app.use(express.static(frontendDist));
   app.get("*", (req, res, next) => {
     if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) return next();

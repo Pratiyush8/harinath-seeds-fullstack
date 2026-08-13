@@ -1,4 +1,9 @@
-const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:4000/api";
+// In dev, default to the local backend. In a production build with no
+// VITE_API_BASE set, default to a same-origin relative path instead — this is
+// what makes the "single platform" deploy work: when the backend serves the
+// built frontend itself, the app just calls /api/... on its own origin, no
+// separate backend URL or CORS setup needed.
+const API_BASE = import.meta.env.VITE_API_BASE || (import.meta.env.PROD ? "/api" : "http://localhost:4000/api");
 export const API_ORIGIN = API_BASE.replace(/\/api\/?$/, "");
 
 // Turns a relative /uploads/... path from the API into a fully-qualified URL.

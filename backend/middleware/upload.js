@@ -5,7 +5,12 @@ import { fileURLToPath } from "url";
 import { nanoid } from "nanoid";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const UPLOADS_DIR = path.join(__dirname, "..", "uploads");
+// Configurable so a persistent disk (e.g. Render's mounted volume) can be
+// pointed at from the UPLOADS_DIR env var in production; defaults to the
+// same local backend/uploads folder used in development.
+export const UPLOADS_DIR = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.join(__dirname, "..", "uploads");
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];

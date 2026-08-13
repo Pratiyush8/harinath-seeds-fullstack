@@ -1,0 +1,35 @@
+# Render Blueprint — deploys the frontend + backend as a single web service.
+# The backend serves the built React app itself (see backend/server.js), so
+# there's only one URL, one process, and no CORS to configure.
+#
+# To use: push this repo to GitHub, then in the Render dashboard choose
+# "New +" -> "Blueprint" and point it at this repo. Render reads this file
+# and creates the service below automatically.
+services:
+  - type: web
+    name: harinath-seeds
+    runtime: node
+    plan: free
+    rootDir: .
+    buildCommand: npm install --prefix backend && npm install --prefix frontend && npm run build --prefix frontend
+    startCommand: node backend/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: PORT
+        value: 4000
+      - key: DB_PATH
+        value: /var/data/harinath.db
+      - key: UPLOADS_DIR
+        value: /var/data/uploads
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@harinathseeds.com
+      - key: ADMIN_PASSWORD
+        sync: false
+    disk:
+      name: harinath-data
+      mountPath: /var/data
+      sizeGB: 1
