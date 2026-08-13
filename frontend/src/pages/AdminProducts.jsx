@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { api, rupee, lowStock, outOfStock } from "../api/client.js";
+import { api, rupee, lowStock, outOfStock, imageSrc, catIcon } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { useCategories } from "../context/CategoriesContext.jsx";
@@ -39,10 +39,10 @@ export default function AdminProducts() {
   }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleDelete(id) {
-    if (!confirm("Delete this seed entry? This cannot be undone.")) return;
+    if (!confirm("Delete this product? This cannot be undone.")) return;
     try {
       await api.deleteProduct(id, token);
-      toast("Seed entry deleted");
+      toast("Product deleted");
       load();
     } catch (err) {
       toast(err.message || "Could not delete", "err");
@@ -52,8 +52,8 @@ export default function AdminProducts() {
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 10 }}>
-        <div><span className="eyebrow">Inventory</span><h3>Manage Seed Entries</h3></div>
-        <button className="btn btn-primary" onClick={() => { setEditing(null); setModalOpen(true); }}>+ Add New Seed</button>
+        <div><span className="eyebrow">Inventory</span><h3>Manage Products</h3></div>
+        <button className="btn btn-primary" onClick={() => { setEditing(null); setModalOpen(true); }}>+ Add New Product</button>
       </div>
 
       <div className="toolbar">
@@ -66,12 +66,12 @@ export default function AdminProducts() {
 
       <div className="panel" style={{ padding: 0, overflowX: "auto" }}>
         <table className="data">
-          <thead><tr><th>SKU</th><th>Seed</th><th>Category</th><th>Pack</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th></th><th>SKU</th><th>Product</th><th>Category</th><th>Qty</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
             {products === null ? (
-              <tr><td colSpan={8}><div className="empty-state">Loading…</div></td></tr>
+              <tr><td colSpan={9}><div className="empty-state">Loading…</div></td></tr>
             ) : products.length === 0 ? (
-              <tr><td colSpan={8}><div className="empty-state">No seed entries match your filters.</div></td></tr>
+              <tr><td colSpan={9}><div className="empty-state">No products match your filters.</div></td></tr>
             ) : products.map((p, i) => {
               const low = lowStock(p), out = outOfStock(p);
               return (
@@ -81,6 +81,11 @@ export default function AdminProducts() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: Math.min(i, 10) * 0.03 }}
                 >
+                  <td>
+                    <div style={{ width: 36, height: 36, borderRadius: 8, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--leaf-100)", fontSize: 16 }}>
+                      {p.imageUrl ? <img src={imageSrc(p.imageUrl)} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : catIcon(p.category, categories)}
+                    </div>
+                  </td>
                   <td className="mono">{p.id}</td>
                   <td><b>{p.name}</b><br /><span style={{ color: "var(--ink-600)", fontSize: 12 }}>{p.variety}</span></td>
                   <td>{p.category}</td>

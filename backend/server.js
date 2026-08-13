@@ -14,6 +14,7 @@ import statsRouter from "./routes/stats.js";
 import customersRouter from "./routes/customers.js";
 import offersRouter from "./routes/offers.js";
 import { requireAdmin } from "./middleware/auth.js";
+import { UPLOADS_DIR } from "./middleware/upload.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -27,6 +28,7 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN
 
 app.use(cors({ origin: CORS_ORIGIN }));
 app.use(express.json());
+app.use("/uploads", express.static(UPLOADS_DIR));
 
 app.get("/api/health", (req, res) => res.json({ ok: true, service: "harinath-seeds-api" }));
 
@@ -56,7 +58,7 @@ const frontendDist = path.join(__dirname, "..", "frontend", "dist");
 if (fs.existsSync(frontendDist)) {
   app.use(express.static(frontendDist));
   app.get("*", (req, res, next) => {
-    if (req.path.startsWith("/api")) return next();
+    if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) return next();
     res.sendFile(path.join(frontendDist, "index.html"));
   });
 }

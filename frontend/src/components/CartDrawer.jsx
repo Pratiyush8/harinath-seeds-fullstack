@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { useCart } from "../context/CartContext.jsx";
-import { api, rupee, calcShipping, catIcon } from "../api/client.js";
+import { api, rupee, calcShipping, catIcon, imageSrc } from "../api/client.js";
 import { overlayVariants, drawerVariants } from "../motion/variants.js";
 
 export default function CartDrawer({ categories }) {
@@ -72,7 +72,9 @@ export default function CartDrawer({ categories }) {
                         exit={{ opacity: 0, x: 40, height: 0, paddingTop: 0, paddingBottom: 0 }}
                         transition={{ duration: 0.25 }}
                       >
-                        <div className="thumb" style={{ background: "var(--leaf-100)" }}>{catIcon(p.category, categories)}</div>
+                        <div className="thumb" style={{ background: "var(--leaf-100)", overflow: "hidden" }}>
+                          {p.imageUrl ? <img src={imageSrc(p.imageUrl)} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : catIcon(p.category, categories)}
+                        </div>
                         <div className="ci-info">
                           <h5>{p.name}</h5>
                           <small>{p.variety} · {p.packQty}{p.packUnit}</small>

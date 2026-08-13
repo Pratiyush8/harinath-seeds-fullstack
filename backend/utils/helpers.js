@@ -12,6 +12,7 @@ export function productRowToJSON(row) {
     germination: row.germination,
     description: row.description,
     badge: row.badge,
+    imageUrl: row.image_url || "",
     createdAt: row.created_at
   };
 }

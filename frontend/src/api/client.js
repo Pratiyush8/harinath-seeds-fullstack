@@ -1,7 +1,16 @@
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:4000/api";
+export const API_ORIGIN = API_BASE.replace(/\/api\/?$/, "");
+
+// Turns a relative /uploads/... path from the API into a fully-qualified URL.
+export function imageSrc(path) {
+  if (!path) return "";
+  if (/^https?:\/\//.test(path)) return path;
+  return `${API_ORIGIN}${path}`;
+}
 
 async function request(path, { method = "GET", body, token } = {}) {
-  const headers = { "Content-Type": "application/json" };
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  const headers = isFormData ? {} : { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res;
@@ -9,7 +18,7 @@ async function request(path, { method = "GET", body, token } = {}) {
     res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
-      body: body ? JSON.stringify(body) : undefined
+      body: body ? (isFormData ? body : JSON.stringify(body)) : undefined
     });
   } catch (err) {
     throw new Error("Could not reach the server. Is the backend running?");

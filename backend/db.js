@@ -23,9 +23,10 @@ export function initSchema() {
       price REAL NOT NULL,
       stock INTEGER NOT NULL DEFAULT 0,
       sowing_season TEXT DEFAULT '',
-      germination INTEGER DEFAULT 80,
+      germination INTEGER,
       description TEXT DEFAULT '',
       badge TEXT DEFAULT '',
+      image_url TEXT DEFAULT '',
       created_at INTEGER NOT NULL
     );
 
@@ -85,6 +86,13 @@ export function initSchema() {
   const orderCols = db.prepare("PRAGMA table_info(orders)").all().map(c => c.name);
   if (!orderCols.includes("customer_id")) {
     db.exec("ALTER TABLE orders ADD COLUMN customer_id TEXT REFERENCES customers(id)");
+  }
+
+  // Migration: existing DBs created before the product catalogue went universal
+  // (photos, non-seed agriculture products) won't have this column yet.
+  const productCols = db.prepare("PRAGMA table_info(products)").all().map(c => c.name);
+  if (!productCols.includes("image_url")) {
+    db.exec("ALTER TABLE products ADD COLUMN image_url TEXT DEFAULT ''");
   }
 }
 

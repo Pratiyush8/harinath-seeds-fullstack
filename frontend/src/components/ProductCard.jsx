@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { rupee, lowStock, outOfStock, catIcon } from "../api/client.js";
+import { rupee, lowStock, outOfStock, catIcon, imageSrc } from "../api/client.js";
 import { useCart } from "../context/CartContext.jsx";
 import { gridItem } from "../motion/variants.js";
 
@@ -19,9 +19,12 @@ export default function ProductCard({ product, categories }) {
     >
       <div
         className="packet-band"
-        style={{ background: "linear-gradient(135deg, var(--leaf-600), var(--leaf-800))" }}
+        style={product.imageUrl ? undefined : { background: "linear-gradient(135deg, var(--leaf-600), var(--leaf-800))" }}
         onClick={() => navigate(`/product/${product.id}`)}
       >
+        {product.imageUrl && (
+          <img src={imageSrc(product.imageUrl)} alt={product.name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+        )}
         {out ? (
           <span className="packet-badge low">Out of stock</span>
         ) : low ? (
@@ -35,12 +38,12 @@ export default function ProductCard({ product, categories }) {
         ) : product.badge ? (
           <span className="packet-badge">{product.badge}</span>
         ) : null}
-        {catIcon(product.category, categories)}
+        {!product.imageUrl && catIcon(product.category, categories)}
       </div>
       <div className="packet-body">
         <span className="packet-cat">{product.category}</span>
         <span className="packet-name" onClick={() => navigate(`/product/${product.id}`)}>{product.name}</span>
-        <span className="packet-variety">{product.variety} · Pack of {product.packQty}{product.packUnit}</span>
+        <span className="packet-variety">{product.variety} · {product.packQty}{product.packUnit}</span>
         <div className="packet-meta">
           <span className="packet-price">{rupee(product.price)} <span>/ pack</span></span>
         </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { api, rupee, catIcon, lowStock, outOfStock } from "../api/client.js";
+import { api, rupee, catIcon, lowStock, outOfStock, imageSrc } from "../api/client.js";
 import { useCategories } from "../context/CategoriesContext.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import ProductCard from "../components/ProductCard.jsx";
@@ -48,12 +48,16 @@ export default function ProductDetail() {
       <div className="pd-grid">
         <motion.div
           className="pd-visual"
-          style={{ background: "linear-gradient(135deg, var(--leaf-600), var(--leaf-800))" }}
+          style={product.imageUrl ? undefined : { background: "linear-gradient(135deg, var(--leaf-600), var(--leaf-800))" }}
           initial={{ opacity: 0, x: -24, scale: 0.96 }}
           animate={{ opacity: 1, x: 0, scale: 1 }}
           transition={{ duration: 0.5, ease: EASE }}
         >
-          {catIcon(product.category, categories)}
+          {product.imageUrl ? (
+            <img src={imageSrc(product.imageUrl)} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ) : (
+            catIcon(product.category, categories)
+          )}
         </motion.div>
         <motion.div className="pd-info" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, ease: EASE, delay: 0.1 }}>
           <span className="eyebrow">{product.category}</span>
@@ -71,14 +75,14 @@ export default function ProductDetail() {
           </div>
           <div className="pd-price-row">
             <span className="pd-price">{rupee(product.price)}</span>
-            <span style={{ color: "var(--ink-600)" }}>per pack of {product.packQty}{product.packUnit}</span>
+            <span style={{ color: "var(--ink-600)" }}>per {product.packQty}{product.packUnit}</span>
           </div>
           <p className="pd-desc">{product.description}</p>
           <div className="pd-facts">
-            <div className="pd-fact"><b>Sowing Season</b><span>{product.sowingSeason || "—"}</span></div>
-            <div className="pd-fact"><b>Germination Rate</b><span>{product.germination}%</span></div>
-            <div className="pd-fact"><b>Pack Size</b><span>{product.packQty}{product.packUnit}</span></div>
-            <div className="pd-fact"><b>Availability</b><span>{out ? "Out of stock" : `${product.stock} packs in stock`}</span></div>
+            {product.sowingSeason && <div className="pd-fact"><b>Sowing Season</b><span>{product.sowingSeason}</span></div>}
+            {product.germination != null && product.germination !== "" && <div className="pd-fact"><b>Germination Rate</b><span>{product.germination}%</span></div>}
+            <div className="pd-fact"><b>Quantity</b><span>{product.packQty}{product.packUnit}</span></div>
+            <div className="pd-fact"><b>Availability</b><span>{out ? "Out of stock" : `${product.stock} in stock`}</span></div>
           </div>
           <div className="qty-row">
             <div className="qty-stepper">
