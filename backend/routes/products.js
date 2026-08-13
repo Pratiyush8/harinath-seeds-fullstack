@@ -1,0 +1,109 @@
+import { Router } from "express";
+import db from "../db.js";
+import { requireAdmin } from "../middleware/auth.js";
+import { productRowToJSON } from "../utils/helpers.js";
+
+const router = Router();
+
+router.get("/", (req, res) => {
+  const { q, category, sort } = req.query;
+  let sql = "SELECT * FROM products WHERE 1=1";
+  const params = [];
+
+  if (category && category !== "All") {
+    sql += " AND category = ?";
+    params.push(category);
+  }
+  if (q) {
+    sql += " AND (name LIKE ? OR variety LIKE ? OR id LIKE ?)";
+    const like = `%${q}%`;
+    params.push(like, like, like);
+  }
+
+  if (sort === "price-asc") sql += " ORDER BY price ASC";
+  else if (sort === "price-desc") sql += " ORDER BY price DESC";
+  else if (sort === "name") sql += " ORDER BY name ASC";
+  else sql += " ORDER BY created_at DESC";
+
+  const rows = db.prepare(sql).all(...params);
+  res.json(rows.map(productRowToJSON));
+});
+
+router.get("/:id", (req, res) => {
+  const row = db.prepare("SELECT * FROM products WHERE id = ?").get(req.params.id);
+  if (!row) return res.status(404).json({ error: "Seed not found." });
+  res.json(productRowToJSON(row));
+});
+
+router.post("/", requireAdmin, (req, res) => {
+  const b = req.body || {};
+  if (!b.name || !b.variety || !b.category || b.price == null || b.stock == null) {
+    return res.status(400).json({ error: "name, variety, category, price and stock are required." });
+  }
+  const catExists = db.prepare("SELECT 1 FROM categories WHERE name = ?").get(b.category);
+  if (!catExists) return res.status(400).json({ error: "Unknown category." });
+
+  const id = "HS" + (1000 + db.prepare("SELECT COUNT(*) AS c FROM products").get().c + Math.floor(Math.random() * 900));
+  const row = {
+    id,
+    name: b.name.trim(),
+    category: b.category,
+    variety: b.variety.trim(),
+    pack_qty: Number(b.packQty) || 1,
+    pack_unit: b.packUnit || "g",
+    price: Number(b.price),
+    stock: Number(b.stock),
+    sowing_season: b.sowingSeason || "",
+    germination: Number(b.germination) || 80,
+    description: b.description || "",
+    badge: b.badge || "",
+    created_at: Date.now()
+  };
+  db.prepare(`
+    INSERT INTO products (id, name, category, variety, pack_qty, pack_unit, price, stock, sowing_season, germination, description, badge, created_at)
+    VALUES (@id, @name, @category, @variety, @pack_qty, @pack_unit, @price, @stock, @sowing_season, @germination, @description, @badge, @created_at)
+  `).run(row);
+
+  res.status(201).json(productRowToJSON(row));
+});
+
+router.put("/:id", requireAdmin, (req, res) => {
+  const existing = db.prepare("SELECT * FROM products WHERE id = ?").get(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Seed not found." });
+  const b = req.body || {};
+  if (b.category) {
+    const catExists = db.prepare("SELECT 1 FROM categories WHERE name = ?").get(b.category);
+    if (!catExists) return res.status(400).json({ error: "Unknown category." });
+  }
+  const merged = {
+    name: b.name ?? existing.name,
+    category: b.category ?? existing.category,
+    variety: b.variety ?? existing.variety,
+    pack_qty: b.packQty != null ? Number(b.packQty) : existing.pack_qty,
+    pack_unit: b.packUnit ?? existing.pack_unit,
+    price: b.price != null ? Number(b.price) : existing.price,
+    stock: b.stock != null ? Number(b.stock) : existing.stock,
+    sowing_season: b.sowingSeason ?? existing.sowing_season,
+    germination: b.germination != null ? Number(b.germination) : existing.germination,
+    description: b.description ?? existing.description,
+    badge: b.badge ?? existing.badge,
+    id: existing.id
+  };
+  db.prepare(`
+    UPDATE products SET name=@name, category=@category, variety=@variety, pack_qty=@pack_qty,
+      pack_unit=@pack_unit, price=@price, stock=@stock, sowing_season=@sowing_season,
+      germination=@germination, description=@description, badge=@badge
+    WHERE id=@id
+  `).run(merged);
+
+  const updated = db.prepare("SELECT * FROM products WHERE id = ?").get(req.params.id);
+  res.json(productRowToJSON(updated));
+});
+
+router.delete("/:id", requireAdmin, (req, res) => {
+  const result = db.prepare("DELETE FROM products WHERE id = ?").run(req.params.id);
+  if (result.changes === 0) return res.status(404).json({ error: "Seed not found." });
+  res.json({ deleted: true });
+});
+
+export default router;
