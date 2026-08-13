@@ -61,7 +61,7 @@ export default function Home() {
         <motion.div className="wrap" variants={staggerContainer(0.05)} initial="hidden" whileInView="show" viewport={{ once: true, margin: "-40px" }}>
           {categories.map(c => (
             <motion.button key={c.name} className="chip" variants={fadeUp} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => navigate("/shop", { state: { category: c.name } })}>
-              {catIcon(c.name, categories)} {c.name}
+              {catIcon(c.name, categories)} {c.name} <span className="chip-count">{c.count || 0}</span>
             </motion.button>
           ))}
         </motion.div>

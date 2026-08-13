@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { api, catIcon } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -10,15 +10,6 @@ export default function AdminCategories() {
   const toast = useToast();
   const { categories, reload } = useCategories();
   const [newCat, setNewCat] = useState("");
-  const [counts, setCounts] = useState({});
-
-  useEffect(() => {
-    api.getProducts().then(list => {
-      const c = {};
-      list.forEach(p => { c[p.category] = (c[p.category] || 0) + 1; });
-      setCounts(c);
-    });
-  }, []);
 
   async function addCategory(e) {
     e.preventDefault();
@@ -78,7 +69,7 @@ export default function AdminCategories() {
                   transition={{ duration: 0.25 }}
                 >
                   <td>{catIcon(c.name, categories)} {c.name}</td>
-                  <td>{counts[c.name] || 0}</td>
+                  <td>{c.count || 0}</td>
                   <td className="row-actions">
                     <button className="btn btn-outline btn-sm" onClick={() => rename(c.name)}>Rename</button>
                     <button className="btn btn-danger btn-sm" onClick={() => remove(c.name)}>Delete</button>

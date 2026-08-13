@@ -5,8 +5,14 @@ import { requireAdmin } from "../middleware/auth.js";
 const router = Router();
 
 router.get("/", (req, res) => {
-  const rows = db.prepare("SELECT * FROM categories ORDER BY name").all();
-  res.json(rows.map(r => ({ name: r.name, icon: r.icon })));
+  const rows = db.prepare(`
+    SELECT c.name AS name, c.icon AS icon, COUNT(p.id) AS count
+    FROM categories c
+    LEFT JOIN products p ON p.category = c.name
+    GROUP BY c.name, c.icon
+    ORDER BY c.name
+  `).all();
+  res.json(rows);
 });
 
 router.post("/", requireAdmin, (req, res) => {

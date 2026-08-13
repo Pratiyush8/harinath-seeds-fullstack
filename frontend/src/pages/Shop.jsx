@@ -46,10 +46,12 @@ export default function Shop() {
       </div>
       <div className="cat-strip" style={{ padding: "0 0 18px" }}>
         <div className="wrap" style={{ padding: 0 }}>
-          <motion.button whileTap={{ scale: 0.95 }} className={`chip ${category === "All" ? "active" : ""}`} onClick={() => setCategory("All")}>All</motion.button>
+          <motion.button whileTap={{ scale: 0.95 }} className={`chip ${category === "All" ? "active" : ""}`} onClick={() => setCategory("All")}>
+            All <span className="chip-count">{categories.reduce((s, c) => s + (c.count || 0), 0)}</span>
+          </motion.button>
           {categories.map(c => (
             <motion.button key={c.name} whileTap={{ scale: 0.95 }} className={`chip ${category === c.name ? "active" : ""}`} onClick={() => setCategory(c.name)}>
-              {catIcon(c.name, categories)} {c.name}
+              {catIcon(c.name, categories)} {c.name} <span className="chip-count">{c.count || 0}</span>
             </motion.button>
           ))}
         </div>
